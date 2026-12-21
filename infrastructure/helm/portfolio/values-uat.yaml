@@ -1,0 +1,7 @@
+replicaCount: 2
+
+image:
+  tag: "uat-latest"
+
+ingress:
+  host: uat-portfolio.example.com

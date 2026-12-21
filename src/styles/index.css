@@ -1,0 +1,59 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer utilities {
+  .bg-portfolio-canvas {
+    background-image: radial-gradient(ellipse 75% 40% at 50% -10%, rgba(37, 99, 235, 0.08), transparent);
+  }
+
+  .dark .bg-portfolio-canvas {
+    background-image: radial-gradient(ellipse 75% 40% at 50% -10%, rgba(59, 130, 246, 0.14), transparent);
+  }
+
+  .card-surface {
+    @apply rounded-xl border border-slate-200/90 bg-white shadow-sm dark:border-slate-800/90 dark:bg-surface-900/80 dark:shadow-none;
+  }
+
+  .card-interactive {
+    @apply card-surface transition-all duration-150 hover:-translate-y-0.5 hover:border-blue-500/40 hover:shadow-md dark:hover:border-blue-400/40 dark:hover:shadow-none;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.4);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(59, 130, 246, 0.6);
+}

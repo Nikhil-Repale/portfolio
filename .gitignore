@@ -9,37 +9,39 @@ ehthumbs.db
 # Logs
 *.log
 
-# Node-related (in case you add dependencies later)
+# Node
 node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Build/Cache directories
+# Build/Cache
 dist/
 build/
+coverage/
 .cache/
 .temp/
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
 
-# Editor folders
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Editor
 .vscode/
 .idea/
 
-# Compressed files
+# Archives
 *.zip
 *.tar.gz
 *.rar
 
-# Python cache (if ever used)
-__pycache__/
-
-# Docker related
+# Docker / K8s local artifacts
 docker-compose.override.yml
 *.pid
-
-# Kubernetes config backup files
+kubeconfig*.yaml
 *.yaml.save
 *.yml.save
-
-# Git
-.gitignore
