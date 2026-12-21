@@ -1,0 +1,16 @@
+replicaCount: 2
+
+image:
+  tag: "v2.0.0"
+
+ingress:
+  host: portfolio.example.com
+  tlsSecretName: portfolio-prod-tls
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi

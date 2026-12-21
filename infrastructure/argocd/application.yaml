@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: portfolio-v2
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Nikhil-Repale/portfolio.git
+    targetRevision: main
+    path: infrastructure/helm/portfolio
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: portfolio
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

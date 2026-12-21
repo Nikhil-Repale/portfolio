@@ -2,50 +2,64 @@ pipeline {
     agent any
 
     environment {
-        GIT_CRED          = 'gitlab_cred'
-        DOCKER_CRED       = 'docker_cred_1'
-        KUBECONFIG_CRED   = 'kubeconfig-cred'
+        GIT_CRED        = 'github-cred'
+        DOCKER_CRED     = 'dockerhub-cred'
+        KUBECONFIG_CRED = 'kubeconfig-cred'
 
-        REPO_URL          = 'https://github.com/Nikhil-Repale/portfolio.git'
-        BRANCH            = 'main'
+        REPO_URL        = 'https://github.com/Nikhil-Repale/portfolio.git'
+        BRANCH          = 'main'
 
-        DOCKER_USER       = 'nikhil2202'
-        IMAGE_NAME        = 'portfolio'
-        IMAGE_TAG         = 'latest'
-
-        K8S_NAMESPACE     = 'portfolio'
+        DOCKER_USER     = 'nikhil2202'
+        IMAGE_NAME      = 'portfolio'
+        K8S_NAMESPACE   = 'portfolio'
     }
 
     stages {
-
-        stage('Cleanup') {
+        stage('Checkout') {
             steps {
-                sh '''
-                    echo "Cleaning workspace..."
-                    rm -rf portfolio_repo
-
-                    echo "Cleaning old Docker images..."
-                    docker images | grep portfolio | awk '{print $3}' | xargs -r docker rmi -f || true
-                '''
-            }
-        }
-
-        stage('Clone Repository') {
-            steps {
-                dir('portfolio_repo') {
-                    checkout([
-                        $class: 'GitSCM',
-                        branches: [[name: "*/${BRANCH}"]],
-                        userRemoteConfigs: [[
-                            url: "${REPO_URL}",
-                            credentialsId: GIT_CRED
-                        ]]
-                    ])
+                checkout([
+                    $class: 'GitSCM',
+                    branches: [[name: "*/${BRANCH}"]],
+                    userRemoteConfigs: [[
+                        url: "${REPO_URL}",
+                        credentialsId: GIT_CRED
+                    ]]
+                ])
+                script {
+                    env.SHORT_SHA = sh(script: "git rev-parse --short HEAD", returnStdout: true).trim()
+                    env.IMAGE_TAG = "${env.SHORT_SHA}-${env.BUILD_NUMBER}"
                 }
             }
         }
 
-        stage('Docker Login') {
+        stage('Test & Build') {
+            steps {
+                sh '''
+                    npm ci
+                    npm run typecheck
+                    npm run lint
+                    npm test
+                '''
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                sh '''
+                    docker build --build-arg VITE_BASE_PATH=/ -t ${DOCKER_USER}/${IMAGE_NAME}:${IMAGE_TAG} .
+                '''
+            }
+        }
+
+        stage('Trivy Vulnerability Scan') {
+            steps {
+                sh '''
+                    trivy image --exit-code 0 --severity HIGH,CRITICAL --no-progress ${DOCKER_USER}/${IMAGE_NAME}:${IMAGE_TAG}
+                '''
+            }
+        }
+
+        stage('Push Image') {
             steps {
                 withCredentials([usernamePassword(
                     credentialsId: DOCKER_CRED,
@@ -53,67 +67,30 @@ pipeline {
                     passwordVariable: 'DPASS'
                 )]) {
                     sh '''
-                        echo "Docker Login..."
                         echo "$DPASS" | docker login -u "$DUSER" --password-stdin
+                        docker push ${DOCKER_USER}/${IMAGE_NAME}:${IMAGE_TAG}
                     '''
                 }
-            }
-        }
-
-        stage('Build Docker Image') {
-            steps {
-                dir('portfolio_repo') {
-                    sh '''
-                        echo "Building Docker image..."
-                        docker build -t ${DOCKER_USER}/${IMAGE_NAME}:${IMAGE_TAG} .
-                    '''
-                }
-            }
-        }
-
-        stage('Push Image') {
-            steps {
-                sh '''
-                    echo "Pushing image to Docker Hub..."
-                    docker push ${DOCKER_USER}/${IMAGE_NAME}:${IMAGE_TAG}
-                '''
             }
         }
 
         stage('Deploy to Kubernetes') {
             steps {
-                withCredentials([string(
-                    credentialsId: KUBECONFIG_CRED,
-                    variable: 'KUBECONFIG_BASE64'
-                )]) {
-
-                    dir('portfolio_repo') {
-                        sh '''
-                            echo "Deploying to Kubernetes..."
-
-                            echo "$KUBECONFIG_BASE64" | base64 -d > kubeconfig.yaml
-                            export KUBECONFIG=kubeconfig.yaml
-
-                            kubectl apply -f deployment.yaml
-
-                            kubectl -n portfolio set image deployment/portfolio-deployment \
-                            portfolio=${DOCKER_USER}/${IMAGE_NAME}:${IMAGE_TAG} --record
-                        '''
-                    }
+                withCredentials([file(credentialsId: KUBECONFIG_CRED, variable: 'KUBECONFIG')]) {
+                    sh '''
+                        kubectl apply -f infrastructure/kubernetes/deployment.yaml
+                        kubectl -n ${K8S_NAMESPACE} set image deployment/portfolio-deployment \
+                            portfolio=${DOCKER_USER}/${IMAGE_NAME}:${IMAGE_TAG}
+                        kubectl -n ${K8S_NAMESPACE} rollout status deployment/portfolio-deployment --timeout=120s
+                    '''
                 }
             }
         }
     }
 
     post {
-        success {
-            echo "Deployment successful."
-        }
-        failure {
-            echo "Pipeline failed. Check logs."
-        }
         always {
-            sh "rm -f ~/.netrc || true"
+            sh 'docker logout || true'
         }
     }
 }
